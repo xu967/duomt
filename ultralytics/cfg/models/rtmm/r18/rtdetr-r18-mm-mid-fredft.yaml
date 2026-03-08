@@ -1,0 +1,75 @@
+# Ultralytics YOLO 🚀, AGPL-3.0 license
+# RT-DETR-r18 MultiModal Mid-level Fusion + FreDFT（方案 A）
+# 修改日期时间: 2025-03-08
+#
+# 说明：
+# - 在 P3 处用 FreDFT 三件套（LFEM → NLFEM → FDFTM）替代原 Concat+Conv，实现可见光-红外频域融合。
+# - 第一级 LFEM：双路局部特征增强（多分支+channel shuffle+残差），双入双出 128ch。
+# - 第二级 NLFEM：跨模态全局建模（K/V 交叉注意力+门控），双入双出 128ch。
+# - 第三级 FDFTM：频域聚合（FDCA + FDFFN），双入单出 256ch，直接接后续 Blocks。
+# - 数据流：RGB/X 双流 → P3(128ch) → LFEM → NLFEM → FDFTM(256ch) → P4/P5 → Head。
+# - 与 rtdetr-r18-mm-mid 相比，backbone 多 1 层（12–16 共 5 层融合+Blocks），head 索引顺延 1。
+
+# Parameters
+nc: 80  # number of classes
+scales:
+  l: [1.00, 1.00, 1024]
+
+# Model architecture
+backbone:
+  # ---------- RGB Branch ----------
+  - [-1, 1, ConvNormLayer, [32, 3, 2, None, False, 'relu'], 'RGB']  # 0-P1/2
+  - [-1, 1, ConvNormLayer, [32, 3, 1, None, False, 'relu']]         # 1
+  - [-1, 1, ConvNormLayer, [64, 3, 1, None, False, 'relu']]        # 2
+  - [-1, 1, nn.MaxPool2d, [3, 2, 1]]                              # 3-P2/4
+
+  # ---------- X Branch (e.g. IR) ----------
+  - [-1, 1, ConvNormLayer, [32, 3, 2, None, False, 'relu'], 'X']  # 4-P1/2
+  - [-1, 1, ConvNormLayer, [32, 3, 1, None, False, 'relu']]       # 5
+  - [-1, 1, ConvNormLayer, [64, 3, 1, None, False, 'relu']]      # 6
+  - [-1, 1, nn.MaxPool2d, [3, 2, 1]]                              # 7-P2/4
+
+  # ---------- RGB / X Stage2 & Stage3 (P3/8, 128ch) ----------
+  - [3, 1, Blocks, [64, BasicBlock, 2, 2, 'relu']]   # 8-RGB Stage2
+  - [-1, 1, Blocks, [128, BasicBlock, 2, 3, 'relu']]   # 9-RGB P3/8
+  - [7, 1, Blocks, [64, BasicBlock, 2, 2, 'relu']]    # 10-X Stage2
+  - [-1, 1, Blocks, [128, BasicBlock, 2, 3, 'relu']]  # 11-X P3/8
+
+  # ---------- FreDFT 三件套 @ P3（方案 A：第三级 FDFTM 出 256ch）----------
+  - [[9, 11], 1, LFEM, [128]]   # 12 - 局部特征增强，双入双出 128
+  - [-1, 1, NLFEM, [128]]      # 13 - 跨模态全局，双入双出 128
+  - [-1, 1, FDFTM, [256]]      # 14 - 频域融合，双入单出 256
+
+  # ---------- 融合后单流 P4/P5 ----------
+  - [-1, 1, Blocks, [256, BasicBlock, 2, 4, 'relu']]  # 15-P4/16
+  - [-1, 1, Blocks, [512, BasicBlock, 2, 5, 'relu']]  # 16-P5/32
+
+head:
+  # ---------- 投影与 AIFI ----------
+  - [-1, 1, Conv, [256, 1, 1, None, 1, 1, False]]     # 17 input_proj.2 (from P5)
+  - [-1, 1, AIFI, [1024, 8]]                         # 18
+  - [-1, 1, Conv, [256, 1, 1]]                       # 19 Y5
+
+  # ---------- FPN 自顶向下 ----------
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']]       # 20
+  - [15, 1, Conv, [256, 1, 1, None, 1, 1, False]]   # 21 input_proj.1 (from P4)
+  - [[-2, -1], 1, Concat, [1]]                       # 22
+  - [-1, 3, RepC3, [256, 0.5]]                       # 23 fpn_blocks.0
+  - [-1, 1, Conv, [256, 1, 1]]                       # 24 Y4
+
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']]      # 25
+  - [14, 1, Conv, [256, 1, 1, None, 1, 1, False]]   # 26 input_proj.0 (from fused P3)
+  - [[-2, -1], 1, Concat, [1]]                        # 27
+  - [-1, 3, RepC3, [256, 0.5]]                       # 28 fpn_blocks.1
+
+  # ---------- PAN 自底向上 ----------
+  - [-1, 1, Conv, [256, 3, 2]]                       # 29
+  - [[-1, 24], 1, Concat, [1]]                       # 30 cat Y4
+  - [-1, 3, RepC3, [256, 0.5]]                       # 31 pan_blocks.0
+
+  - [-1, 1, Conv, [256, 3, 2]]                       # 32
+  - [[-1, 19], 1, Concat, [1]]                       # 33 cat Y5
+  - [-1, 3, RepC3, [256, 0.5]]                       # 34 pan_blocks.1
+
+  # ---------- 检测头 ----------
+  - [[28, 31, 34], 1, RTDETRDecoder, [nc, 256, 300, 4, 8, 3]]  # Detect(P3, P4, P5)
