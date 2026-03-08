@@ -182,6 +182,10 @@ from .fusion import (
     # YOLO-RD core modules
     DConv,
     RepNCSPELAND,
+    # FreDFT fusion modules
+    LFEM,
+    NLFEM,
+    FDFTM,
 )
 from ultralytics.nn.mm.mcf import MCFGatedFusion
 
@@ -337,5 +341,8 @@ __all__ = (
     "C2f_BiFocus",
     "DConv",
     "RepNCSPELAND",
+    "LFEM",
+    "NLFEM",
+    "FDFTM",
     "MCFGatedFusion",
 )

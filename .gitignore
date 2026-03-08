@@ -136,8 +136,10 @@ dmypy.json
 # Pyre type checker
 .pyre/
 
-# datasets and projects
+# datasets and projects (large data, use Git LFS or separate download)
 datasets/
+FLIR-align-3class/
+FreDFT-main/
 runs/
 wandb/
 tests/

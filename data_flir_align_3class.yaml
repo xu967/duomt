@@ -1,0 +1,18 @@
+# FLIR-align-3class 多模态数据集配置（项目根目录副本，便于训练时指定 data=xxx.yaml）
+# 与 ultralytics/cfg/datasets/mmdata/flir_align_3class.yaml 内容一致
+
+path: D:/26_3_2/MutilModel-3871538535/MutilModel_3871538535/FLIR-align-3class/FLIR-align-3class
+train: ./images/train
+val: ./images/test
+test: ./images/test
+
+modality:
+  rgb: images
+  ir: images_ir
+
+modality_used: ["rgb", "ir"]
+Xch: 3
+names:
+  0: Person
+  1: Car
+  2: Bicycle

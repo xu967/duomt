@@ -3093,6 +3093,23 @@ def parse_model(d, ch, verbose=True, dataset_config=None):
             args = [ch[f]]
         elif m is Concat:
             c2 = sum(ch[x] for x in f)
+        # FreDFT: LFEM, NLFEM, FDFTM (visible-infrared fusion)
+        elif m is LFEM:
+            if isinstance(f, (list, tuple)) and len(f) == 2:
+                if ch[f[0]] != ch[f[1]]:
+                    raise ValueError(
+                        f"LFEM expects same channels from both inputs, got {ch[f[0]]} vs {ch[f[1]]} at layer {i}"
+                    )
+                c2 = ch[f[0]]
+                args = [c2]
+            else:
+                raise ValueError(f"LFEM expects 2 inputs, got f={f} at layer {i}")
+        elif m is NLFEM:
+            c2 = ch[f]
+            args = [c2]
+        elif m is FDFTM:
+            c2 = args[0] if len(args) > 0 else ch[f]
+            args = [c2]
         # ===== GOLD-YOLO / 提取类池化-融合模块 =====
         elif SPPF_EXTRACTION_AVAILABLE and m in frozenset({SimFusion_4in, AdvPoolFusion}):
             # 纯拼接型融合，输出通道为所有输入之和

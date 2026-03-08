@@ -36,13 +36,13 @@ git commit -m "Initial commit: MutilModel project"
 
 ### 使用 GitHub
 
-1. 打开 [https://github.com/new](https://github.com/new)，新建一个仓库（例如 `MutilModel`）。
-2. **不要**勾选 “Add a README”等初始化选项，保持空仓库。
-3. 在本地项目目录执行：
+**本项目的远程仓库已配置为：** [https://github.com/xu967/duomt](https://github.com/xu967/duomt)
+
+若需在其他机器上重新添加远程，可执行：
 
 ```powershell
-# 添加远程仓库（把 YOUR_USERNAME 和 YOUR_REPO 换成你的用户名和仓库名）
-git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO.git
+# 添加远程仓库（本项目已使用）
+git remote add origin https://github.com/xu967/duomt.git
 
 # 主分支命名为 main（若 GitHub 已默认 main）
 git branch -M main

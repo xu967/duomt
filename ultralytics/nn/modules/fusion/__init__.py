@@ -46,6 +46,8 @@ from .mrod import GCB, MJRNet
 from .dyt import DyT
 from .fdfef import FDFEF
 from .rff import RFF
+# FreDFT: LFEM, NLFEM, FDFTM (visible-infrared fusion)
+from .fredft import LFEM, NLFEM, FDFTM
 
 __all__ = (
     'FeatureFusion', 'FeatureInteraction', 'ChannelEmbed', 'CrossAttention', 'FCM', 'FCMFeatureFusion', 'CAM',
@@ -60,4 +62,6 @@ __all__ = (
     'GCB', 'MJRNet',
     # UMIS-YOLO 模块（频域增强融合 + 残差特征融合）
     'DyT', 'FDFEF', 'RFF',
+    # FreDFT 模块（可见光-红外融合）
+    'LFEM', 'NLFEM', 'FDFTM',
 )
